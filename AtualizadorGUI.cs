@@ -14,14 +14,15 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.VisualBasic;
+using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Suporte Infocenter")]
 [assembly: AssemblyCopyright("Copyright © Infocenter Automação 2026")]
 [assembly: CompilationRelaxations(8)]
 [assembly: AssemblyProduct("Suporte Infocenter")]
 [assembly: RuntimeCompatibility(WrapNonExceptionThrows = true)]
-[assembly: AssemblyFileVersion("1.3.4.0")]
-[assembly: AssemblyVersion("1.3.4.0")]
+[assembly: AssemblyFileVersion("1.3.5.0")]
+[assembly: AssemblyVersion("1.3.5.0")]
 namespace AtualizadorGUI
 {
 	internal static class Cores
@@ -187,7 +188,7 @@ namespace AtualizadorGUI
 	{
 		private const string URL_VERSAO = "https://raw.githubusercontent.com/infocenterautomacao/suporte-infocenter/main/config/versao.txt";
 		private const string URL_EXE = "https://raw.githubusercontent.com/infocenterautomacao/suporte-infocenter/main/bin/SuporteInfocenter.exe";
-		private const string VERSAO_ATUAL = "1.3.4.0";
+		private const string VERSAO_ATUAL = "1.3.5.0";
 		private BotaoRounded btnUpdateApp;
 
 		private const string BASE_UP = "https://www.codigoup.com/painel/files/UpSystem%20v";
@@ -741,6 +742,8 @@ namespace AtualizadorGUI
 			chkRotinas.Items.Add("Instalação do Força de Vendas como Serviço (NSSM)", false);
 			
 			chkRotinas.Items.Add("Duplicador de instância de Firebird e modificação de porta", false);
+			chkRotinas.Items.Add("Instalar NetTime (Sincronizador NTP Silencioso)", false);
+			chkRotinas.Items.Add("Remover NetTime (Desinstalar Silencioso)", false);
 			
 			btnExecutarRotinas = new BotaoRounded
 			{
@@ -786,6 +789,14 @@ namespace AtualizadorGUI
 				else if (rotina.Contains("Duplicador de inst"))
 				{
 					RodarScriptEmbutido("Duplicar_Firebird.bat", ObterBatDuplicarFirebird());
+				}
+				else if (rotina.Contains("Instalar NetTime"))
+				{
+					InstalarNetTime();
+				}
+				else if (rotina.Contains("Remover NetTime"))
+				{
+					RemoverNetTime();
 				}
 			}
 		}
@@ -923,6 +934,146 @@ echo O Firebird esta rodando na porta %NEW_PORT% com a instancia %INSTANCE_NAME%
 echo.
 pause
 ";
+		}
+
+
+		private void InstalarNetTime()
+		{
+			string url = "https://timesynctool.com/NetTimeSetup-314.exe";
+			string args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-";
+			string tempDir = Path.Combine(Path.GetTempPath(), "SuporteNetTime");
+			if (!Directory.Exists(tempDir)) Directory.CreateDirectory(tempDir);
+			string destino = Path.Combine(tempDir, "NetTimeSetup-314.exe");
+
+			try
+			{
+				Log("Baixando NetTime (NTP)...", Cores.AzulClaro);
+				using (WebClient wc = new WebClient())
+				{
+					ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+					wc.DownloadFile(url, destino);
+				}
+				Log("Instalando NetTime silenciosamente...", Cores.AzulClaro);
+				ProcessStartInfo psi = new ProcessStartInfo
+				{
+					FileName = destino,
+					Arguments = args,
+					UseShellExecute = false,
+					CreateNoWindow = true
+				};
+				using (Process proc = Process.Start(psi))
+				{
+					proc.WaitForExit();
+					if (proc.ExitCode == 0)
+					{
+						Log("NetTime instalado com sucesso!", Cores.Verde);
+					}
+					else
+					{
+						Log("Instalador do NetTime finalizou com código: " + proc.ExitCode, Color.Orange);
+					}
+				}
+				try { File.Delete(destino); } catch {}
+			}
+			catch (Exception ex)
+			{
+				Log("Erro ao instalar NetTime: " + ex.Message, Color.Red);
+			}
+		}
+
+		private void RemoverNetTime()
+		{
+			DialogResult confirm = MessageBox.Show(
+				"Deseja realmente desinstalar o NetTime por completo?",
+				"Confirmação",
+				MessageBoxButtons.YesNo,
+				MessageBoxIcon.Question
+			);
+			if (confirm != DialogResult.Yes)
+			{
+				Log("Desinstalação do NetTime cancelada pelo usuário.", Color.Gray);
+				return;
+			}
+
+			try
+			{
+				string desinstalador = ObterDesinstaladorNetTime();
+				if (string.IsNullOrEmpty(desinstalador) || !File.Exists(desinstalador))
+				{
+					Log("NetTime não foi encontrado instalado no registro do Windows.", Color.Orange);
+					MessageBox.Show("NetTime não foi encontrado no registro do Windows ou já foi desinstalado.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+					return;
+				}
+
+				Log("Desinstalando NetTime silenciosamente...", Cores.AzulClaro);
+				ProcessStartInfo psi = new ProcessStartInfo
+				{
+					FileName = desinstalador,
+					Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART",
+					UseShellExecute = false,
+					CreateNoWindow = true
+				};
+				using (Process proc = Process.Start(psi))
+				{
+					proc.WaitForExit();
+					if (proc.ExitCode == 0)
+					{
+						Log("NetTime desinstalado com sucesso!", Cores.Verde);
+					}
+					else
+					{
+						Log("Desinstalador do NetTime finalizou com código: " + proc.ExitCode, Color.Orange);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Log("Erro ao desinstalar NetTime: " + ex.Message, Color.Red);
+			}
+		}
+
+		private string ObterDesinstaladorNetTime()
+		{
+			string[] chaves = new string[]
+			{
+				@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+				@"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
+			};
+			RegistryHive[] hives = new RegistryHive[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser };
+
+			foreach (RegistryHive hive in hives)
+			{
+				using (RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default))
+				{
+					foreach (string subPath in chaves)
+					{
+						using (RegistryKey key = baseKey.OpenSubKey(subPath))
+						{
+							if (key == null) continue;
+							foreach (string subName in key.GetSubKeyNames())
+							{
+								using (RegistryKey appKey = key.OpenSubKey(subName))
+								{
+									if (appKey == null) continue;
+									object dn = appKey.GetValue("DisplayName");
+									if (dn != null && dn.ToString().IndexOf("NetTime", StringComparison.OrdinalIgnoreCase) >= 0)
+									{
+										object un = appKey.GetValue("UninstallString");
+										if (un != null)
+										{
+											string unStr = un.ToString().Trim();
+											Match m = Regex.Match(unStr, "^\"([^\"]+)\"");
+											string exePath = m.Success ? m.Groups[1].Value : unStr.Split(' ')[0];
+											return exePath;
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			return null;
 		}
 
 		private string ObterBatCopiarCertImagens() {

@@ -1,6 +1,10 @@
 ﻿# Suporte Infocenter
 
 ## Changelog
+### Versão 1.3.5.0
+- Aba Rotinas: Adicionada opção para **Instalar NetTime** (sincronizador de hora NTP para Windows) de forma 100% silenciosa com download automático (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-).
+- Aba Rotinas: Adicionada opção para **Remover NetTime** (localização dinâmica do desinstalador Inno Setup no Registro do Windows com confirmação e desinstalação silenciosa).
+
 ### Versão 1.3.4.0
 - Modificação estrutural: Injetado App Manifest (pp.manifest) nativo de elevação de privilégios (equireAdministrator). O SuporteInfocenter.exe agora sempre exigirá e iniciará com permissões de Administrador pelo UAC do Windows automaticamente, sendo desnecessário usar a opção 'Executar como Administrador'.
 - A aba 'Ações' teve seu layout refatorado para exibir o gerenciador em uma nova Janela Flutuante (Popup).
@@ -27,6 +31,7 @@
 - Nova Aba Rotinas (Scripts embutidos).
 - Instalação inteligente do Força de Vendas via NSSM incorporado.
 - Reposicionamento do layout e do botão de update do próprio programa.
+
 
 
 
