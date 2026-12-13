@@ -1,5 +1,5 @@
 ﻿SuporteInfocenter
-2.0.2.0
+2.0.5.0
 
 winexe
 C#
@@ -10,11 +10,11 @@ none
 false
 TRACE;RELEASE;NETFRAMEWORK;NET48;
 D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\App.xaml
-7699937221
+9-129431711
 
-16739021977
-26-680112697
-Themes\DarkTheme.xaml;Views\Dialogs\GerenciadorAcoesWindow.xaml;Views\Dialogs\SelecionarProcessosWindow.xaml;Views\Dialogs\SelecionarServicosWindow.xaml;Views\Dialogs\SelecionarVersaoWindow.xaml;Views\Dialogs\ServicoForcaVendasWindow.xaml;Views\MainWindow.xaml;
+19-1452367819
+27-1743408953
+Themes\DarkTheme.xaml;Views\Dialogs\ChangelogWindow.xaml;Views\Dialogs\ConfigurarPdvOffWindow.xaml;Views\Dialogs\GerenciadorAcoesWindow.xaml;Views\Dialogs\SelecionarProcessosWindow.xaml;Views\Dialogs\SelecionarServicosWindow.xaml;Views\Dialogs\SelecionarVersaoWindow.xaml;Views\Dialogs\ServicoForcaVendasWindow.xaml;Views\MainWindow.xaml;
 
 False
 

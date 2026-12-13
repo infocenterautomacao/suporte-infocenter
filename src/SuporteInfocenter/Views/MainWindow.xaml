@@ -94,8 +94,11 @@
                             <StackPanel>
                                 <TextBlock x:Name="TxtAdminBadge" Text="🛡 Modo Administrador"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SuccessGreenBrush}"/>
-                                <TextBlock x:Name="TxtVersaoSidebar" Text="Versão 2.0.0.0"
-                                           FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+                                <TextBlock x:Name="TxtVersaoSidebar" Text="Versão 2.0.5.0"
+                                           FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,8"/>
+                                <Button x:Name="BtnChangelog" Content="📋 Changelog"
+                                        Style="{StaticResource SecondaryButton}" Padding="8,5" FontSize="11.5"
+                                        Click="BtnChangelog_Click"/>
                             </StackPanel>
                         </Border>
                     </DockPanel>
@@ -579,7 +582,7 @@
                                     </Border>
 
                                     <!-- Rotina 3 -->
-                                    <Border Background="#FF162033" CornerRadius="8" Padding="12">
+                                    <Border Background="#FF162033" CornerRadius="8" Padding="12" Margin="0,0,0,8">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -592,6 +595,24 @@
                                             </StackPanel>
                                             <Button x:Name="BtnRotinaNssm" Grid.Column="1" Content="⚙ Configurar"
                                                     Style="{StaticResource ModernButton}" VerticalAlignment="Center" Click="BtnRotinaNssm_Click"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Rotina 4: PDV OFF -->
+                                    <Border Background="#FF162033" CornerRadius="8" Padding="12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="Criar e Configurar PDV OFF (C:\UpSystem\PDV_OFF)" FontWeight="SemiBold" FontSize="13"/>
+                                                <TextBlock x:Name="TxtPdvOffStatus"
+                                                           Text="Copia UpSystem.exe, DLLs, imagens e gera Conf.INI / ConfigArquivos.ini do PDV OFF usando os arquivos locais."
+                                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,10,0"/>
+                                            </StackPanel>
+                                            <Button x:Name="BtnRotinaPdvOff" Grid.Column="1" Content="⚙ Configurar"
+                                                    Style="{StaticResource ModernButton}" VerticalAlignment="Center" Click="BtnRotinaPdvOff_Click"/>
                                         </Grid>
                                     </Border>
                                 </StackPanel>

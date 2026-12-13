@@ -13,11 +13,11 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Infocenter Automação")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyCopyrightAttribute("Copyright © Infocenter Automação 2026")]
-[assembly: System.Reflection.AssemblyFileVersionAttribute("2.0.2.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("2.0.2.0")]
+[assembly: System.Reflection.AssemblyFileVersionAttribute("2.0.5.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("2.0.5.0")]
 [assembly: System.Reflection.AssemblyProductAttribute("Suporte Infocenter")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SuporteInfocenter")]
-[assembly: System.Reflection.AssemblyVersionAttribute("2.0.2.0")]
+[assembly: System.Reflection.AssemblyVersionAttribute("2.0.5.0")]
 
 // Gerado pela classe WriteCodeFragment do MSBuild.
 

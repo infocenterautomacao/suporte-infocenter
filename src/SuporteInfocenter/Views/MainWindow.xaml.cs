@@ -28,6 +28,7 @@ namespace SuporteInfocenter.Views
         private readonly RotinasService _rotinasService;
         private readonly ProcessosServicosService _processosService;
         private readonly CheckupService _checkupService;
+        private readonly ChangelogService _changelogService;
 
         private readonly ObservableCollection<LogEntry> _logs = new ObservableCollection<LogEntry>();
         private List<SistemaDownload> _downloads = new List<SistemaDownload>();
@@ -47,6 +48,7 @@ namespace SuporteInfocenter.Views
             _rotinasService = new RotinasService(_downloadService);
             _processosService = new ProcessosServicosService();
             _checkupService = new CheckupService(_updaterService, _firebirdService, _netTimeService, _uacService);
+            _changelogService = new ChangelogService(_downloadService);
 
             InitializeComponent();
 
@@ -71,6 +73,30 @@ namespace SuporteInfocenter.Views
             _ = ChecarAtualizacaoAppAsync();
             _ = CarregarDownloadsAsync();
             await ExecutarCheckupAsync();
+
+            // Se acabou de atualizar (--pos-update ou versão nova em relação à última vista), exibe "O que há de novo"
+            bool veioDeUpdate = Environment.GetCommandLineArgs().Any(a => a.Equals("--pos-update", StringComparison.OrdinalIgnoreCase));
+            bool versaoNovaDetectada = !string.IsNullOrEmpty(_updaterService.LastSeenVersion) &&
+                                       !string.Equals(_updaterService.LastSeenVersion, AppConstants.VersaoAtual, StringComparison.OrdinalIgnoreCase);
+
+            if (veioDeUpdate || versaoNovaDetectada)
+            {
+                _updaterService.LastSeenVersion = AppConstants.VersaoAtual;
+                _updaterService.SalvarConfiguracao();
+                var dlgNovidades = new ChangelogWindow(_changelogService, modoNovidades: true) { Owner = this };
+                dlgNovidades.ShowDialog();
+            }
+            else if (string.IsNullOrEmpty(_updaterService.LastSeenVersion))
+            {
+                _updaterService.LastSeenVersion = AppConstants.VersaoAtual;
+                _updaterService.SalvarConfiguracao();
+            }
+        }
+
+        private void BtnChangelog_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new ChangelogWindow(_changelogService, modoNovidades: false) { Owner = this };
+            dlg.ShowDialog();
         }
 
         // ==================== WINDOW CHROME & NAVEGAÇÃO ====================
@@ -660,7 +686,37 @@ namespace SuporteInfocenter.Views
 
                 if (extrair == MessageBoxResult.Yes)
                 {
-                    // Listar instâncias detalhadas (com usuário e diretório) para não fechar instâncias de outras pastas sem querer
+                    // 1. Para o Força de Vendas: parar serviços PRIMEIRO (evita NSSM reiniciar o exe se matar o processo antes)
+                    var nomesServicosParados = new List<string>();
+                    if (!isUp)
+                    {
+                        var ativos = _updaterService.ObterServicosForcaAtivos();
+                        if (ativos.Count > 0)
+                        {
+                            var dlgSrv = new SelecionarServicosWindow(ativos) { Owner = this };
+                            if (dlgSrv.ShowDialog() != true)
+                            {
+                                Log($"[{tipo}] Extração cancelada pelo usuário na seleção de serviços.", Colors.Orange);
+                                return;
+                            }
+                            foreach (var srv in dlgSrv.ServicosSelecionados)
+                            {
+                                try
+                                {
+                                    Log($"Parando serviço {srv.ServiceName}...", Colors.SkyBlue);
+                                    await _processosService.ExecutarAcaoServicoAsync(srv.ServiceName, "parar");
+                                    nomesServicosParados.Add(srv.ServiceName);
+                                    Log($"Serviço {srv.ServiceName} parado com sucesso.", Colors.SkyBlue);
+                                }
+                                catch (Exception exSrv)
+                                {
+                                    Log($"Erro ao parar serviço {srv.ServiceName}: {exSrv.Message}", Colors.Orange);
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Listar instâncias de processos ainda em execução (com usuário e diretório) para não fechar outras pastas
                     string procName = isUp ? "UpSystem" : "ServidorForcaVendas";
                     var procsDetalhados = _processosService.ListarProcessosComDetalhes(procName, targetDir);
                     if (procsDetalhados.Count > 0)
@@ -686,56 +742,41 @@ namespace SuporteInfocenter.Views
                         }
                     }
 
-                    // Parar serviços do Força se necessário (guardando quais foram parados para oferecer reinício depois)
-                    var servicosParados = new List<System.ServiceProcess.ServiceController>();
-                    if (!isUp)
-                    {
-                        var ativos = _updaterService.ObterServicosForcaAtivos();
-                        if (ativos.Count > 0)
-                        {
-                            var dlgSrv = new SelecionarServicosWindow(ativos) { Owner = this };
-                            if (dlgSrv.ShowDialog() != true) return;
-                            foreach (var srv in dlgSrv.ServicosSelecionados)
-                            {
-                                try
-                                {
-                                    srv.Stop();
-                                    srv.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(15));
-                                    servicosParados.Add(srv);
-                                    Log($"Serviço {srv.ServiceName} parado.", Colors.SkyBlue);
-                                }
-                                catch (Exception exSrv)
-                                {
-                                    Log($"Erro ao parar serviço {srv.ServiceName}: {exSrv.Message}", Colors.Orange);
-                                }
-                            }
-                        }
-                    }
-
                     if (_updaterService.ExtrairRar(destino, targetDir, m => Log(m, Colors.SkyBlue), out string erroExt))
                     {
                         AtualizarCardsLocais();
 
-                        if (!isUp && servicosParados.Count > 0)
+                        if (!isUp && nomesServicosParados.Count > 0)
                         {
+                            string listaNomes = string.Join("\n", nomesServicosParados.Select(n => "• " + n));
                             var reinSrv = MessageBox.Show(
-                                $"Atualização extraída e aplicada com sucesso!\n\nDeseja iniciar novamente os {servicosParados.Count} serviço(s) do Força de Vendas agora?",
-                                "Atualização Concluída", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                                $"Atualização extraída e aplicada com sucesso!\n\nDeseja iniciar novamente o(s) serviço(s) abaixo agora?\n\n{listaNomes}",
+                                "Iniciar Serviço Novamente", MessageBoxButton.YesNo, MessageBoxImage.Question);
                             if (reinSrv == MessageBoxResult.Yes)
                             {
-                                foreach (var srv in servicosParados)
+                                var iniciados = new List<string>();
+                                var falhas = new List<string>();
+                                foreach (string nomeSrv in nomesServicosParados)
                                 {
                                     try
                                     {
-                                        srv.Start();
-                                        srv.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Running, TimeSpan.FromSeconds(15));
-                                        Log($"Serviço {srv.ServiceName} iniciado novamente.", Colors.LightGreen);
+                                        string msg = await _processosService.ExecutarAcaoServicoAsync(nomeSrv, "iniciar");
+                                        Log(msg, Colors.LightGreen);
+                                        iniciados.Add(nomeSrv);
                                     }
                                     catch (Exception exStart)
                                     {
-                                        Log($"Erro ao reiniciar serviço {srv.ServiceName}: {exStart.Message}", Colors.OrangeRed);
+                                        Log($"Erro ao iniciar serviço {nomeSrv}: {exStart.Message}", Colors.OrangeRed);
+                                        falhas.Add($"{nomeSrv}: {exStart.Message}");
                                     }
                                 }
+
+                                if (falhas.Count == 0)
+                                    MessageBox.Show($"Serviço(s) iniciado(s) com sucesso!\n\n{string.Join("\n", iniciados.Select(n => "• " + n))}",
+                                        "Serviço Iniciado", MessageBoxButton.OK, MessageBoxImage.Information);
+                                else
+                                    MessageBox.Show($"Alguns serviços não puderam ser iniciados:\n\n{string.Join("\n", falhas)}",
+                                        "Aviso", MessageBoxButton.OK, MessageBoxImage.Warning);
                             }
                         }
                         else
@@ -748,8 +789,9 @@ namespace SuporteInfocenter.Views
                                     .FirstOrDefault() ?? exeAlvo;
                             }
 
+                            string nomeAmigavel = isUp ? "UpSystem" : "Servidor Força de Vendas";
                             var abrir = MessageBox.Show(
-                                $"Atualização extraída e aplicada com sucesso!\n\nDeseja abrir o {tipo} agora?",
+                                $"Atualização extraída e aplicada com sucesso!\n\nDeseja abrir o {nomeAmigavel} agora?",
                                 "Atualização Concluída", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
                             if (abrir == MessageBoxResult.Yes)
@@ -1003,6 +1045,25 @@ namespace SuporteInfocenter.Views
                 : (Brush)FindResource("SuccessGreenBrush");
             BtnUacToggle.Content = uac.Ativado ? "Desabilitar UAC" : "Reativar UAC (Padrão)";
             BtnUacToggle.Style = (Style)FindResource(uac.Ativado ? "WarningButton" : "SecondaryButton");
+
+            AtualizarStatusPdvOff();
+        }
+
+        private void AtualizarStatusPdvOff()
+        {
+            if (TxtPdvOffStatus == null) return;
+            string pastaPdv = Path.Combine(_updaterService.PathUp, "PDV_OFF");
+            bool existePdv = Directory.Exists(pastaPdv) && File.Exists(Path.Combine(pastaPdv, "Conf.INI"));
+            bool existeBase = File.Exists(Path.Combine(_updaterService.PathUp, "Dados", "DADOS.FDB"));
+
+            if (existePdv)
+            {
+                TxtPdvOffStatus.Text = $"PDV_OFF detectado em {pastaPdv} • Base DADOS.FDB: {(existeBase ? "Encontrada" : "Ausente em Dados\\")}.";
+            }
+            else
+            {
+                TxtPdvOffStatus.Text = $"PDV_OFF não configurado em {pastaPdv}. Copia UpSystem.exe, DLLs, imagens e gera Conf.INI / ConfigArquivos.ini locais.";
+            }
         }
 
         private void BtnAtualizarSistema_Click(object sender, RoutedEventArgs e) => AtualizarPainelSistema();
@@ -1213,6 +1274,69 @@ namespace SuporteInfocenter.Views
             finally
             {
                 BtnRotinaNssm.IsEnabled = true;
+            }
+        }
+
+        private async void BtnRotinaPdvOff_Click(object sender, RoutedEventArgs e)
+        {
+            if (_operacaoAtiva) return;
+            var dlg = new ConfigurarPdvOffWindow(_rotinasService, _updaterService.PathUp) { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+
+            BtnRotinaPdvOff.IsEnabled = false;
+            var ct = IniciarOperacao("Configurando PDV OFF...", cancelavel: true);
+            try
+            {
+                var res = await _rotinasService.ConfigurarPdvOffAsync(
+                    dlg.PastaOrigem,
+                    dlg.PastaDestino,
+                    dlg.ExeRemoto,
+                    dlg.CriarAtalhos,
+                    dlg.SobrescreverExistentes,
+                    m => Log(m, Colors.SkyBlue),
+                    CriarProgressoRodape(),
+                    ct);
+
+                AtualizarStatusPdvOff();
+                FinalizarOperacao($"PDV OFF configurado ({res.ArquivosCopiados} arquivos copiados).");
+
+                string avisoBase = res.BaseDadosJaExiste
+                    ? $"Observação: já existe um arquivo DADOS.FDB em {res.PastaDados}. Verifique se essa é a base correta para este terminal PDV OFF."
+                    : $"O arquivo Conf.INI foi apontado para:\n{Path.Combine(res.PastaDados, "DADOS.FDB")}\n\n" +
+                      "Agora você precisa colocar a base de dados (DADOS.FDB) nessa pasta:\n\n" +
+                      "• Opção 1 (Recomendada — Base limpa): acesse o FTP da Infocenter, baixe a base limpa do PDV OFF e salve na pasta Dados.\n\n" +
+                      "• Opção 2 (Base já em uso): ATENÇÃO! Utilize uma base já em uso SOMENTE se o outro terminal NÃO for mais utilizado como PDV OFF, para evitar conflito de numeração e sincronização.\n\n" +
+                      "• Dica de desempenho (evite VPN): prefira gerar ou preparar essa base diretamente no servidor local. Evite criar ou transferir o banco de dados via VPN, pois em bases grandes o processo pode demorar muito.";
+
+                var abrirDados = MessageBox.Show(
+                    $"PDV OFF criado e configurado com sucesso em:\n{res.PastaPdvOff}\n" +
+                    $"({res.ArquivosCopiados} arquivo(s) copiado(s) da pasta local)\n\n" +
+                    $"{avisoBase}\n\n" +
+                    $"Deseja abrir a pasta '{res.PastaDados}' agora?",
+                    "PDV OFF Configurado — Atenção ao Banco de Dados",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+
+                if (abrirDados == MessageBoxResult.Yes)
+                {
+                    if (!Directory.Exists(res.PastaDados)) Directory.CreateDirectory(res.PastaDados);
+                    Process.Start("explorer.exe", res.PastaDados);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                Log("Configuração do PDV OFF cancelada pelo usuário.", Colors.Orange);
+                FinalizarOperacao("Cancelado.");
+            }
+            catch (Exception ex)
+            {
+                Log("Erro ao configurar PDV OFF: " + ex.Message, Colors.OrangeRed);
+                MessageBox.Show("Erro ao configurar PDV OFF:\n\n" + ex.Message, "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+                FinalizarOperacao("Erro.");
+            }
+            finally
+            {
+                BtnRotinaPdvOff.IsEnabled = true;
             }
         }
 

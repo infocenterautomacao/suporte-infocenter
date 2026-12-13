@@ -1,6 +1,23 @@
 ﻿# Suporte Infocenter
 
 ## Changelog
+### Versão 2.0.5.0
+- **Nova Rotina — Criar e Configurar PDV OFF (`C:\UpSystem\PDV_OFF`):**
+  - Cria e configura a pasta `PDV_OFF` aproveitando os arquivos já existentes no diretório local do UpSystem (`UpSystem.exe`, `Iniciar.Exe`, DLLs, INIs, imagens e ícones), sem embutir nem baixar arquivos externos.
+  - Configura automaticamente `PDV_OFF\Conf.INI` (`SRV=LOCAL`, `TIPO_ESTACAO=PDV SUPER`, `BNC=<Origem>\Dados\DADOS.FDB`, `LIB`, `IMAGEM`, `ICONE`) e `PDV_OFF\ConfigArquivos.ini` (`exeLocal`, `exeRemoto` detectado automaticamente e editável, `BloqueiaVariosProcessos=S`).
+  - Criação opcional do atalho **Infocenter PDV** na Área de Trabalho e no Menu Iniciar.
+  - Exibe orientação clara pós-configuração sobre a base `DADOS.FDB` (base limpa do FTP, alerta sobre base em uso apenas se o terminal anterior não for mais usado como PDV OFF e recomendação de gerar direto no servidor evitando VPN), com atalho para abrir a pasta `Dados`.
+
+### Versão 2.0.4.0
+- **Changelog integrado no aplicativo (buscando direto do GitHub):** adicionado o botão **Changelog** no rodapé da barra lateral, que lê em tempo real o `README.md` do repositório GitHub e exibe todas as versões formatadas em cards limpos (com fallback automático para o changelog embutido caso esteja offline ou em cache do CDN).
+- **Janela "O que há de novo nessa atualização":** assim que o aplicativo é atualizado (via auto-update com `--pos-update` ou troca de versão detectada pelo `config.ini`), exibe automaticamente o resumo das novidades da versão instalada, com botão para expandir o histórico completo.
+
+### Versão 2.0.3.0
+- **Fluxo de Atualização Local (Força de Vendas e UpSystem):**
+  - Corrigida a ordem ao atualizar o **Servidor Força de Vendas**: os serviços Windows (`Forca*` / `Força*`) agora são parados **antes** da verificação de processos soltos, evitando que o NSSM reinicie o executável no meio do processo.
+  - Após extrair e aplicar a atualização do Força de Vendas, o app lista nominalmente os serviços que foram parados e pergunta se deseja **iniciar novamente aqueles serviços** (de forma assíncrona, com confirmação final).
+  - Para o **UpSystem** (ou Força de Vendas rodando como aplicação), após aplicar a atualização o app pergunta se deseja **abrir o executável imediatamente**.
+
 ### Versão 2.0.2.0
 - **Suporte Acesso Remoto Infocenter (Master Remote) na aba Downloads:** adicionado download do `Instalador Suporte Infocenter.exe` via `https://bit.ly/inforemoto`, com resolução automática do redirecionamento do `bit.ly` e conversão direta do Google Drive para download binário real com barra de progresso (`KB/s`, `%` e `ETA`).
 - **Checkup do Acesso Remoto:** o Checkup agora verifica automaticamente a instalação em `C:\Program Files (x86)\MasterRemote` (`MasterRemote.exe` / `MasterService.exe`) e o status operacional dos dois serviços Windows (**`MasterNGRemote`** e **`MasterRemoteWService`**), oferecendo botões de ação rápida (**Baixar e Instalar** ou **Iniciar Serviços**).

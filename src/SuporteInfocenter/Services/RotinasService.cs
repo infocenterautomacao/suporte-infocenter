@@ -3,12 +3,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.ServiceProcess;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using SuporteInfocenter.Models;
 
 namespace SuporteInfocenter.Services
 {
+    public class ResultadoPdvOff
+    {
+        public int ArquivosCopiados { get; set; }
+        public string PastaPdvOff { get; set; }
+        public string PastaDados { get; set; }
+        public bool BaseDadosJaExiste { get; set; }
+        public bool AtalhosCriados { get; set; }
+    }
+
     public class RotinasService
     {
         private readonly DownloadService _downloadService;
@@ -259,6 +269,307 @@ namespace SuporteInfocenter.Services
 
             progresso?.Report(new ProgressoOperacao { Titulo = "Serviço Força de Vendas", Detalhe = $"Serviço '{nomeServico}' em execução!", Percentual = 100 });
             log?.Invoke($"Serviço '{nomeServico}' instalado e iniciado com sucesso!");
+        }
+
+        public string DetectarExeRemotoOrigem(string pastaOrigem)
+        {
+            if (string.IsNullOrWhiteSpace(pastaOrigem))
+                return @"C:\UpSystem\UpSystem.exe";
+
+            try
+            {
+                string cfgArq = Path.Combine(pastaOrigem, "ConfigArquivos.ini");
+                if (File.Exists(cfgArq))
+                {
+                    foreach (string line in File.ReadAllLines(cfgArq))
+                    {
+                        string t = line.Trim();
+                        if (t.StartsWith("exeRemoto=", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string val = t.Substring(t.IndexOf('=') + 1).Trim();
+                            if (!string.IsNullOrWhiteSpace(val)) return val;
+                        }
+                    }
+                }
+
+                string confIni = Path.Combine(pastaOrigem, "Conf.INI");
+                if (File.Exists(confIni))
+                {
+                    foreach (string line in File.ReadAllLines(confIni))
+                    {
+                        string t = line.Trim();
+                        if (t.StartsWith("SRV=", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string srv = t.Substring(t.IndexOf('=') + 1).Trim();
+                            if (!string.IsNullOrWhiteSpace(srv) &&
+                                !srv.Equals("localhost", StringComparison.OrdinalIgnoreCase) &&
+                                !srv.Equals("LOCAL", StringComparison.OrdinalIgnoreCase) &&
+                                srv != "127.0.0.1")
+                            {
+                                return $@"\\{srv}\UpSystem\UpSystem.exe";
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return Path.Combine(pastaOrigem, "UpSystem.exe");
+        }
+
+        public async Task<ResultadoPdvOff> ConfigurarPdvOffAsync(
+            string pastaOrigem,
+            string pastaDestino,
+            string exeRemoto,
+            bool criarAtalhos,
+            bool sobrescreverExistentes,
+            Action<string> log,
+            IProgress<ProgressoOperacao> progresso,
+            CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(pastaOrigem) || !Directory.Exists(pastaOrigem))
+                throw new DirectoryNotFoundException($"A pasta de origem do UpSystem não existe: {pastaOrigem}");
+
+            if (string.IsNullOrWhiteSpace(pastaDestino))
+                pastaDestino = Path.Combine(pastaOrigem, "PDV_OFF");
+
+            string pastaDados = Path.Combine(pastaOrigem, "Dados");
+            int copiados = 0;
+            bool atalhosOk = false;
+
+            await Task.Run(() =>
+            {
+                Directory.CreateDirectory(pastaDestino);
+                Directory.CreateDirectory(pastaDados);
+
+                // 1. Selecionar arquivos da raiz da origem: UpSystem.exe, Iniciar.Exe, *.dll, *.ini e imagens/ícones
+                string[] extsPermitidas = { ".dll", ".ini", ".ico", ".png", ".jpg", ".jpeg", ".bmp" };
+                string[] exesPermitidos = { "upsystem.exe", "iniciar.exe" };
+
+                var arquivosOrigem = Directory.GetFiles(pastaOrigem)
+                    .Where(f =>
+                    {
+                        string fn = Path.GetFileName(f).ToLowerInvariant();
+                        string ext = Path.GetExtension(f).ToLowerInvariant();
+                        return extsPermitidas.Contains(ext) || exesPermitidos.Contains(fn);
+                    })
+                    .ToList();
+
+                log?.Invoke($"[1/3] Copiando arquivos de '{pastaOrigem}' para '{pastaDestino}' ({arquivosOrigem.Count} arquivo(s) elegíveis)...");
+
+                for (int i = 0; i < arquivosOrigem.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    string srcFile = arquivosOrigem[i];
+                    string fn = Path.GetFileName(srcFile);
+                    string dstFile = Path.Combine(pastaDestino, fn);
+
+                    if (sobrescreverExistentes || !File.Exists(dstFile))
+                    {
+                        File.Copy(srcFile, dstFile, true);
+                        copiados++;
+                    }
+
+                    double pct = arquivosOrigem.Count > 0 ? ((i + 1) * 70.0 / arquivosOrigem.Count) : 70;
+                    progresso?.Report(new ProgressoOperacao
+                    {
+                        Titulo = "Configurando PDV OFF",
+                        Detalhe = $"Copiando arquivos ({i + 1}/{arquivosOrigem.Count})...",
+                        Percentual = pct
+                    });
+                }
+
+                log?.Invoke($"Arquivos copiados para PDV_OFF: {copiados}.");
+
+                // 2. Configurar Conf.INI e ConfigArquivos.ini dentro de PDV_OFF
+                progresso?.Report(new ProgressoOperacao
+                {
+                    Titulo = "Configurando PDV OFF",
+                    Detalhe = "Gravando Conf.INI e ConfigArquivos.ini...",
+                    Percentual = 82
+                });
+
+                string imgLogin = File.Exists(Path.Combine(pastaDestino, "loginpdvoff.png"))
+                    ? Path.Combine(pastaDestino, "loginpdvoff.png")
+                    : Path.Combine(pastaDestino, "login.png");
+
+                string iconePath = File.Exists(Path.Combine(pastaOrigem, "Icone-PDV-OFF.ico"))
+                    ? Path.Combine(pastaOrigem, "Icone-PDV-OFF.ico")
+                    : (File.Exists(Path.Combine(pastaDestino, "Icone-PDV-OFF.ico"))
+                        ? Path.Combine(pastaDestino, "Icone-PDV-OFF.ico")
+                        : Path.Combine(pastaOrigem, "icone.ico"));
+
+                string confPdvPath = Path.Combine(pastaDestino, "Conf.INI");
+                AtualizarIni(confPdvPath, new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["BASE"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["SRV"] = "LOCAL",
+                        ["BNC"] = Path.Combine(pastaDados, "DADOS.FDB"),
+                        ["TIPO_ESTACAO"] = "PDV SUPER",
+                        ["LIB"] = Path.Combine(pastaOrigem, "fbclient.dll"),
+                        ["IMAGEM"] = imgLogin,
+                        ["ICONE"] = iconePath,
+                        ["TITULO"] = "Infocenter ERP"
+                    },
+                    ["PDV"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["TIPO_TELA"] = "N"
+                    }
+                });
+                log?.Invoke($"[2/3] Conf.INI configurado em: {confPdvPath}");
+
+                string exeLocalPdv = Path.Combine(pastaDestino, "Upsystem.exe");
+                string exeRemotoFinal = string.IsNullOrWhiteSpace(exeRemoto) ? DetectarExeRemotoOrigem(pastaOrigem) : exeRemoto.Trim();
+                string cfgArqPdvPath = Path.Combine(pastaDestino, "ConfigArquivos.ini");
+                AtualizarIni(cfgArqPdvPath, new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["ARQUIVOS"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["exeLocal"] = exeLocalPdv,
+                        ["exeRemoto"] = exeRemotoFinal,
+                        ["BloqueiaVariosProcessos"] = "S"
+                    }
+                });
+                log?.Invoke($"[2/3] ConfigArquivos.ini configurado em: {cfgArqPdvPath}");
+
+                // 3. Criar atalhos opcionais "Infocenter PDV"
+                if (criarAtalhos)
+                {
+                    progresso?.Report(new ProgressoOperacao
+                    {
+                        Titulo = "Configurando PDV OFF",
+                        Detalhe = "Criando atalhos Infocenter PDV...",
+                        Percentual = 94
+                    });
+
+                    string alvoExe = File.Exists(Path.Combine(pastaDestino, "Iniciar.Exe"))
+                        ? Path.Combine(pastaDestino, "Iniciar.Exe")
+                        : Path.Combine(pastaDestino, "UpSystem.exe");
+
+                    string desktopPublico = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
+                    if (string.IsNullOrEmpty(desktopPublico) || !Directory.Exists(desktopPublico))
+                        desktopPublico = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+
+                    string programasPublico = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms);
+                    if (string.IsNullOrEmpty(programasPublico) || !Directory.Exists(programasPublico))
+                        programasPublico = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+
+                    bool ok1 = CriarAtalhoWindows(Path.Combine(desktopPublico, "Infocenter PDV.lnk"), alvoExe, pastaDestino, iconePath);
+                    bool ok2 = CriarAtalhoWindows(Path.Combine(programasPublico, "Infocenter PDV.lnk"), alvoExe, pastaDestino, iconePath);
+                    atalhosOk = ok1 || ok2;
+                    log?.Invoke(atalhosOk
+                        ? "[3/3] Atalho 'Infocenter PDV' criado na Área de Trabalho e Menu Iniciar."
+                        : "[3/3] Aviso: não foi possível criar os atalhos automaticamente.");
+                }
+                else
+                {
+                    log?.Invoke("[3/3] Criação de atalhos pulada conforme escolha do usuário.");
+                }
+
+                progresso?.Report(new ProgressoOperacao
+                {
+                    Titulo = "PDV OFF Configurado",
+                    Detalhe = "Arquivos e configurações aplicados com sucesso!",
+                    Percentual = 100
+                });
+            }, ct);
+
+            return new ResultadoPdvOff
+            {
+                ArquivosCopiados = copiados,
+                PastaPdvOff = pastaDestino,
+                PastaDados = pastaDados,
+                BaseDadosJaExiste = File.Exists(Path.Combine(pastaDados, "DADOS.FDB")),
+                AtalhosCriados = atalhosOk
+            };
+        }
+
+        private static void AtualizarIni(string caminhoArquivo, Dictionary<string, Dictionary<string, string>> secoesAtualizar)
+        {
+            var linhas = File.Exists(caminhoArquivo)
+                ? File.ReadAllLines(caminhoArquivo, Encoding.Default).ToList()
+                : new List<string>();
+
+            foreach (var secPair in secoesAtualizar)
+            {
+                string secaoAlvo = secPair.Key;
+                int inicioSecao = -1;
+                int fimSecao = linhas.Count;
+
+                for (int i = 0; i < linhas.Count; i++)
+                {
+                    string t = linhas[i].Trim();
+                    if (t.StartsWith("[") && t.EndsWith("]"))
+                    {
+                        string nomeSec = t.Substring(1, t.Length - 2).Trim();
+                        if (inicioSecao == -1 && nomeSec.Equals(secaoAlvo, StringComparison.OrdinalIgnoreCase))
+                        {
+                            inicioSecao = i;
+                        }
+                        else if (inicioSecao != -1)
+                        {
+                            fimSecao = i;
+                            break;
+                        }
+                    }
+                }
+
+                if (inicioSecao == -1)
+                {
+                    if (linhas.Count > 0 && !string.IsNullOrWhiteSpace(linhas[linhas.Count - 1]))
+                        linhas.Add("");
+                    linhas.Add($"[{secaoAlvo}]");
+                    foreach (var kv in secPair.Value)
+                        linhas.Add($"{kv.Key}={kv.Value}");
+                }
+                else
+                {
+                    foreach (var kv in secPair.Value)
+                    {
+                        bool encontrou = false;
+                        for (int i = inicioSecao + 1; i < fimSecao; i++)
+                        {
+                            string t = linhas[i].Trim();
+                            if (t.StartsWith(kv.Key + "=", StringComparison.OrdinalIgnoreCase))
+                            {
+                                linhas[i] = $"{kv.Key}={kv.Value}";
+                                encontrou = true;
+                                break;
+                            }
+                        }
+                        if (!encontrou)
+                        {
+                            linhas.Insert(fimSecao, $"{kv.Key}={kv.Value}");
+                            fimSecao++;
+                        }
+                    }
+                }
+            }
+
+            File.WriteAllLines(caminhoArquivo, linhas, Encoding.Default);
+        }
+
+        private static bool CriarAtalhoWindows(string caminhoLnk, string alvoExe, string workingDir, string iconePath)
+        {
+            try
+            {
+                Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+                if (shellType == null) return false;
+                dynamic shell = Activator.CreateInstance(shellType);
+                dynamic shortcut = shell.CreateShortcut(caminhoLnk);
+                shortcut.TargetPath = alvoExe;
+                shortcut.WorkingDirectory = workingDir;
+                if (!string.IsNullOrEmpty(iconePath) && File.Exists(iconePath))
+                    shortcut.IconLocation = iconePath + ",0";
+                shortcut.Description = "Infocenter PDV (PDV OFF)";
+                shortcut.Save();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }

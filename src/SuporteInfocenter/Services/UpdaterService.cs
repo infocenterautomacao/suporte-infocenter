@@ -18,6 +18,7 @@ namespace SuporteInfocenter.Services
 
         public string PathUp { get; set; } = @"C:\UpSystem";
         public string PathForca { get; set; } = @"C:\UpSystem\ForcaVendas";
+        public string LastSeenVersion { get; set; } = "";
 
         public UpdaterService(DownloadService downloadService)
         {
@@ -43,6 +44,10 @@ namespace SuporteInfocenter.Services
                         string v = linha.Substring(10).Trim();
                         if (!string.IsNullOrEmpty(v)) PathForca = v;
                     }
+                    else if (linha.StartsWith("LastSeenVersion=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        LastSeenVersion = linha.Substring(16).Trim();
+                    }
                 }
             }
             catch { }
@@ -55,7 +60,8 @@ namespace SuporteInfocenter.Services
                 File.WriteAllLines(_configPath, new[]
                 {
                     "PathUp=" + PathUp,
-                    "PathForca=" + PathForca
+                    "PathForca=" + PathForca,
+                    "LastSeenVersion=" + LastSeenVersion
                 });
             }
             catch { }
@@ -253,9 +259,12 @@ namespace SuporteInfocenter.Services
             try
             {
                 return ServiceController.GetServices()
-                    .Where(s => (s.ServiceName.IndexOf("ForcaDeVendas", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 s.ServiceName.IndexOf("ForcaVendas", StringComparison.OrdinalIgnoreCase) >= 0) &&
+                    .Where(s => (s.ServiceName.IndexOf("Forca", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 s.ServiceName.IndexOf("Força", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 s.DisplayName.IndexOf("Forca", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 s.DisplayName.IndexOf("Força", StringComparison.OrdinalIgnoreCase) >= 0) &&
                                 s.Status != ServiceControllerStatus.Stopped)
+                    .OrderBy(s => s.ServiceName)
                     .ToList();
             }
             catch { return new List<ServiceController>(); }
@@ -295,7 +304,7 @@ namespace SuporteInfocenter.Services
                 $"del /f /q \"{exeAtual}\"\r\n" +
                 $"if exist \"{finalPath}\" del /f /q \"{finalPath}\"\r\n" +
                 $"ren \"{novoExe}\" \"SuporteInfocenter.exe\"\r\n" +
-                $"start \"\" \"{finalPath}\"\r\n" +
+                $"start \"\" \"{finalPath}\" --pos-update\r\n" +
                 "del \"%~f0\"";
 
             File.WriteAllText(batPath, batScript);

@@ -11,9 +11,9 @@
     <RootNamespace>SuporteInfocenter</RootNamespace>
     <ApplicationManifest>..\..\app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\icone.png</ApplicationIcon>
-    <Version>2.0.2.0</Version>
-    <AssemblyVersion>2.0.2.0</AssemblyVersion>
-    <FileVersion>2.0.2.0</FileVersion>
+    <Version>2.0.5.0</Version>
+    <AssemblyVersion>2.0.5.0</AssemblyVersion>
+    <FileVersion>2.0.5.0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Suporte Infocenter</Product>
     <Company>Infocenter Automação</Company>
@@ -30,11 +30,13 @@
     <Reference Include="System.ServiceProcess" />
     <Reference Include="System.Management" />
     <Reference Include="Microsoft.VisualBasic" />
+    <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 
   <ItemGroup>
     <Resource Include="..\..\logo.png" Link="Assets\logo.png" />
     <Resource Include="..\..\icone.png" Link="Assets\icone.png" />
+    <Resource Include="..\..\README.md" Link="Assets\README.md" />
   </ItemGroup>
 
 </Project>

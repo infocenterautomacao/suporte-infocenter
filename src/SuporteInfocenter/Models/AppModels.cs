@@ -7,9 +7,10 @@ namespace SuporteInfocenter.Models
 {
     public static class AppConstants
     {
-        public const string VersaoAtual = "2.0.2.0";
+        public const string VersaoAtual = "2.0.5.0";
         public const string UrlVersao = "https://raw.githubusercontent.com/infocenterautomacao/suporte-infocenter/main/config/versao.txt";
         public const string UrlExe = "https://raw.githubusercontent.com/infocenterautomacao/suporte-infocenter/main/bin/SuporteInfocenter.exe";
+        public const string UrlReadme = "https://raw.githubusercontent.com/infocenterautomacao/suporte-infocenter/main/README.md";
         public const string UrlFirebirdZip = "https://raw.githubusercontent.com/infocenterautomacao/suporte-infocenter/main/dependencias/Firebird_5_0.zip";
         public const string UrlFirebirdExe = "https://raw.githubusercontent.com/infocenterautomacao/suporte-infocenter/main/dependencias/Firebird-5.0.3.1683-0-windows-x64.exe";
         public const string UrlNssm = "https://raw.githubusercontent.com/infocenterautomacao/suporte-infocenter/main/dependencias/nssm.exe";
@@ -237,6 +238,15 @@ namespace SuporteInfocenter.Models
         public Brush OrigemCor => MesmoDiretorio
             ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
             : new SolidColorBrush(Color.FromRgb(100, 116, 139));
+    }
+
+    public class ChangelogVersao
+    {
+        public string Versao { get; set; }
+        public bool EhVersaoAtual { get; set; }
+        public System.Collections.Generic.List<string> Itens { get; set; } = new System.Collections.Generic.List<string>();
+
+        public string TituloExibicao => EhVersaoAtual ? $"Versão {Versao}  (Instalada)" : $"Versão {Versao}";
     }
 
     public class LogEntry

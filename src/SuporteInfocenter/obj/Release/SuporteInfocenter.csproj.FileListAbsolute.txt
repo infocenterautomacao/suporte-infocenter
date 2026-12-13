@@ -23,3 +23,7 @@ D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj
 D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj\Release\SuporteInfocenter.exe
 D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj\Release\Views\Dialogs\SelecionarProcessosWindow.baml
 D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj\Release\Views\Dialogs\SelecionarProcessosWindow.g.cs
+D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj\Release\Views\Dialogs\ChangelogWindow.baml
+D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj\Release\Views\Dialogs\ChangelogWindow.g.cs
+D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj\Release\Views\Dialogs\ConfigurarPdvOffWindow.baml
+D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj\Release\Views\Dialogs\ConfigurarPdvOffWindow.g.cs

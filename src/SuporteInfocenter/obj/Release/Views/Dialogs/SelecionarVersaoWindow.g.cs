@@ -68,7 +68,7 @@ namespace SuporteInfocenter.Views.Dialogs {
                 return;
             }
             _contentLoaded = true;
-            System.Uri resourceLocater = new System.Uri("/SuporteInfocenter;V2.0.2.0;component/views/dialogs/selecionarversaowindow.xaml", System.UriKind.Relative);
+            System.Uri resourceLocater = new System.Uri("/SuporteInfocenter;V2.0.5.0;component/views/dialogs/selecionarversaowindow.xaml", System.UriKind.Relative);
             
             #line 1 "..\..\..\..\Views\Dialogs\SelecionarVersaoWindow.xaml"
             System.Windows.Application.LoadComponent(this, resourceLocater);
