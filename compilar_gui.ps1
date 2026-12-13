@@ -1,13 +1,29 @@
-$sourceFile = "AtualizadorGUI.cs"
-$outputFile = "bin\SuporteInfocenter.exe"
-$iconFile = "icone.png"
+ï»¿$ErrorActionPreference = "Stop"
 
-Write-Host "Compilando $sourceFile com Recursos para $outputFile..."
-& $env:windir\Microsoft.NET\Framework\v4.0.30319\csc.exe /target:winexe /out:$outputFile /win32icon:$iconFile /win32manifest:app.manifest /resource:logo.png /resource:icone.png /reference:System.Windows.Forms.dll,System.Drawing.dll,System.IO.Compression.FileSystem.dll,System.ServiceProcess.dll,System.Management.dll,Microsoft.VisualBasic.dll $sourceFile
+$projectDir = Join-Path $PSScriptRoot "src\SuporteInfocenter"
+$projectFile = Join-Path $projectDir "SuporteInfocenter.csproj"
+$releaseExe = Join-Path $projectDir "bin\Release\SuporteInfocenter.exe"
+$outputBin = Join-Path $PSScriptRoot "bin\SuporteInfocenter.exe"
+$distExe = "D:\projetos antigravity\exe atualizador up\SuporteInfocenter.exe"
 
-if ($LASTEXITCODE -eq 0) {
-    Write-Host "Compilado com sucesso: $outputFile" -ForegroundColor Green
-    Copy-Item $outputFile "D:\projetos antigravity\exe atualizador up\SuporteInfocenter.exe" -Force
+Write-Host "Compilando SuporteInfocenter (WPF / .NET Framework 4.8) em modo Release..." -ForegroundColor Cyan
+dotnet build $projectFile -c Release --nologo
+
+if ($LASTEXITCODE -eq 0 -and (Test-Path $releaseExe)) {
+    if (-not (Test-Path (Split-Path $outputBin))) {
+        New-Item -ItemType Directory -Path (Split-Path $outputBin) -Force | Out-Null
+    }
+    Copy-Item $releaseExe $outputBin -Force
+    Write-Host "Compilado com sucesso: $outputBin" -ForegroundColor Green
+
+    if (Test-Path (Split-Path $distExe)) {
+        Copy-Item $releaseExe $distExe -Force
+        Write-Host "Copiado para distribuicao: $distExe" -ForegroundColor Green
+    }
+
+    $sizeKB = [Math]::Round((Get-Item $outputBin).Length / 1KB, 1)
+    Write-Host "Tamanho do executavel: $sizeKB KB" -ForegroundColor Yellow
 } else {
-    Write-Host "Erro na compilação." -ForegroundColor Red
+    Write-Host "Erro na compilacao." -ForegroundColor Red
+    exit 1
 }

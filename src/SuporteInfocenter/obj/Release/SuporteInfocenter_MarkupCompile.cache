@@ -1,0 +1,20 @@
+﻿SuporteInfocenter
+2.0.2.0
+
+winexe
+C#
+.cs
+D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\obj\Release\
+SuporteInfocenter
+none
+false
+TRACE;RELEASE;NETFRAMEWORK;NET48;
+D:\projetos antigravity\atualizador\suporte infocenter\src\SuporteInfocenter\App.xaml
+7699937221
+
+16739021977
+26-680112697
+Themes\DarkTheme.xaml;Views\Dialogs\GerenciadorAcoesWindow.xaml;Views\Dialogs\SelecionarProcessosWindow.xaml;Views\Dialogs\SelecionarServicosWindow.xaml;Views\Dialogs\SelecionarVersaoWindow.xaml;Views\Dialogs\ServicoForcaVendasWindow.xaml;Views\MainWindow.xaml;
+
+False
+
